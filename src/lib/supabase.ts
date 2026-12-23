@@ -58,6 +58,7 @@ export type ProgramBlock = {
   id: string;
   name: string;
   weekday: number;
+  weekdays: number[];
   start_time: string;
   end_time: string;
   last_occurrence_start_time: string | null;
