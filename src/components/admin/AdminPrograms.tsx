@@ -24,7 +24,7 @@ export function AdminPrograms() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [name, setName] = useState('');
-  const [weekday, setWeekday] = useState(6);
+  const [weekdays, setWeekdays] = useState<number[]>([6]);
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('11:00');
   const [hasLastOverride, setHasLastOverride] = useState(false);
@@ -54,7 +54,7 @@ export function AdminPrograms() {
 
   const resetForm = () => {
     setName('');
-    setWeekday(6);
+    setWeekdays([6]);
     setStartTime('09:00');
     setEndTime('11:00');
     setHasLastOverride(false);
@@ -76,6 +76,7 @@ export function AdminPrograms() {
   const handleSave = async () => {
     setFormError(null);
     if (!name.trim()) return setFormError('Please give the program a name');
+    if (weekdays.length === 0) return setFormError('Please select at least one day');
     if (!firstDate || !lastDate) return setFormError('Please set the first and last dates');
     if (lastDate < firstDate) return setFormError('The last date must be on or after the first date');
     if (endTime <= startTime) return setFormError('End time must be after start time');
@@ -87,7 +88,7 @@ export function AdminPrograms() {
     try {
       const { data, error } = await supabase.rpc('create_program_block', {
         p_name: name.trim(),
-        p_weekday: weekday,
+        p_weekdays: weekdays,
         p_start: startTime,
         p_end: endTime,
         p_last_start: hasLastOverride ? lastStartTime : null,
@@ -126,9 +127,12 @@ export function AdminPrograms() {
   };
 
   const describeSchedule = (p: ProgramBlock) => {
-    const base = `Every ${WEEKDAY_NAMES_FULL[p.weekday]} ${formatTime(p.start_time)}–${formatTime(p.end_time)}`;
+    const days = (p.weekdays?.length ? p.weekdays : [p.weekday])
+      .map((d) => WEEKDAY_NAMES_FULL[d])
+      .join(', ');
+    const base = `Every ${days} ${formatTime(p.start_time)}–${formatTime(p.end_time)}`;
     if (p.last_occurrence_start_time && p.last_occurrence_end_time) {
-      return `${base}, last ${WEEKDAY_NAMES_FULL[p.weekday]} of the month ${formatTime(p.last_occurrence_start_time)}–${formatTime(p.last_occurrence_end_time)}`;
+      return `${base}, last day of the month ${formatTime(p.last_occurrence_start_time)}–${formatTime(p.last_occurrence_end_time)}`;
     }
     return base;
   };
@@ -199,19 +203,35 @@ export function AdminPrograms() {
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3 mb-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">Day</label>
-              <select
-                value={weekday}
-                onChange={(e) => setWeekday(Number(e.target.value))}
-                className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
-              >
-                {WEEKDAY_NAMES_FULL.map((day, i) => (
-                  <option key={day} value={i}>{day}</option>
-                ))}
-              </select>
+          <div className="mb-3">
+            <label className="block text-xs font-medium text-gray-500 mb-1">Days</label>
+            <div className="flex flex-wrap gap-1.5">
+              {WEEKDAY_NAMES_FULL.map((day, i) => {
+                const active = weekdays.includes(i);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() =>
+                      setWeekdays((prev) =>
+                        prev.includes(i) ? prev.filter((d) => d !== i) : [...prev, i].sort((a, b) => a - b),
+                      )
+                    }
+                    aria-pressed={active}
+                    className={`px-3 py-1.5 text-sm rounded-lg border transition-colors ${
+                      active
+                        ? 'bg-blue-600 border-blue-600 text-white'
+                        : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    {day.slice(0, 3)}
+                  </button>
+                );
+              })}
             </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 mb-3">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">Start time</label>
               <input
@@ -239,7 +259,7 @@ export function AdminPrograms() {
               onChange={(e) => setHasLastOverride(e.target.checked)}
               className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
             />
-            Different times on the last {WEEKDAY_NAMES_FULL[weekday]} of each month
+            Different times on the last {weekdays.length === 1 ? WEEKDAY_NAMES_FULL[weekdays[0]] : 'selected day'} of each month
           </label>
 
           {hasLastOverride && (
